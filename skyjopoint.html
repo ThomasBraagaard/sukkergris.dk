@@ -28,8 +28,11 @@
 h2{font-size:16px;margin:20px 0 8px;color:var(--muted);font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--line);color:var(--text);cursor:pointer}
-button.p{background:var(--accent);color:#fff;font-weight:600}
+button.p, .screen-awake button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:600}
 button.d{color:var(--danger)}
+.screen-awake{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.screen-awake button:disabled{cursor:default}
+.screen-awake [role="status"]{color:var(--muted);font-size:14px}
 input{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text)}
 .stepper{display:flex;align-items:center;gap:16px;justify-content:center}
 .stepper button{width:48px;height:48px;font-size:24px;padding:0}
@@ -62,11 +65,16 @@ th:first-child,td:first-child{text-align:left;color:var(--muted)}
   <a href="index.html#hjem">Sukkergris</a>
   <a href="index.html#om">Om</a>
   <a href="index.html#kontakt">Kontakt</a>
-  <a href="skyjopoint.html" aria-current="page">Skyjopoint</a>
+  <a href="skyjopoint.html" aria-current="page">Skyjo point tæller</a>
 </nav>
 <main>
 <div class="scoreboard">
-<h1>Skyjopoint</h1>
+<h1>Skyjo point tæller</h1>
+
+<div class="screen-awake">
+  <button type="button" id="keepAwake" aria-pressed="false" disabled>Hold skærmen vågen</button>
+  <span id="wakeStatus" role="status"></span>
+</div>
 
 <section id="setup">
   <div class="card">
@@ -99,6 +107,62 @@ th:first-child,td:first-child{text-align:left;color:var(--muted)}
 
 <script>
 const $=id=>document.getElementById(id);
+const wakeButton = $("keepAwake");
+const wakeStatus = $("wakeStatus");
+let keepScreenAwake = false;
+let screenLock = null;
+
+async function requestScreenLock() {
+  if (!keepScreenAwake || document.hidden || wakeButton.disabled || (screenLock && !screenLock.released)) return;
+
+  screenLock = null;
+  wakeButton.disabled = true;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    screenLock = lock;
+    wakeStatus.textContent = "Skærmen holdes vågen.";
+    lock.addEventListener("release", () => {
+      if (screenLock !== lock) return;
+      screenLock = null;
+      if (document.hidden) {
+        wakeStatus.textContent = "Sat på pause.";
+        return;
+      }
+      keepScreenAwake = false;
+      wakeButton.setAttribute("aria-pressed", "false");
+      wakeStatus.textContent = "Skærmen holdes ikke længere vågen.";
+    });
+  } catch {
+    if (!document.hidden) {
+      keepScreenAwake = false;
+      wakeButton.setAttribute("aria-pressed", "false");
+      wakeStatus.textContent = "Kunne ikke holde skærmen vågen. Prøv igen.";
+    }
+  } finally {
+    wakeButton.disabled = false;
+  }
+}
+
+if (navigator.wakeLock) {
+  wakeButton.disabled = false;
+  wakeButton.onclick = async () => {
+    keepScreenAwake = !keepScreenAwake;
+    wakeButton.setAttribute("aria-pressed", String(keepScreenAwake));
+    if (keepScreenAwake) {
+      await requestScreenLock();
+      return;
+    }
+
+    const lock = screenLock;
+    screenLock = null;
+    wakeStatus.textContent = "";
+    if (lock) await lock.release();
+  };
+  document.addEventListener("visibilitychange", requestScreenLock);
+} else {
+  wakeStatus.textContent = "Funktionen er ikke tilgængelig i denne browser.";
+}
+
 let count=2, names=[], rounds=[], playing=false;
 const KEY="pointtaeller-v1";
 

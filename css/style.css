@@ -2,7 +2,7 @@
   --page-background: #ffc1d9;
   --page-green: #3cb371;
   --menu-background: rgba(255, 255, 255, 0.6);
-  --menu-width: 180px;
+  --menu-width: 200px;
   --menu-height: 0px;
   --top-inset: env(safe-area-inset-top, 0px);
 }
@@ -50,6 +50,7 @@ body::before {
   text-decoration: none;
   font-size: 18px;
   font-weight: bold;
+  white-space: nowrap;
 }
 
 .site-nav a:hover,
