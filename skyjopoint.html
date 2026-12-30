@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skyjopoint | sukkergris.dk</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+:root {
+  --card: rgba(255, 255, 255, 0.88);
+  --text: #203d2c;
+  --muted: #3b5747;
+  --line: #c8dcd0;
+  --accent: #216545;
+  --lead: #a76b16;
+  --danger: #a1253f;
+}
+.scoreboard, .scoreboard *{box-sizing:border-box}
+.scoreboard {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: calc(60px + var(--top-inset)) 30px
+    calc(40px + env(safe-area-inset-bottom, 0px));
+  color: var(--text);
+  line-height: 1.4;
+}
+.scoreboard h1{color:var(--page-green);font-size:28px;line-height:normal;margin:0 0 20px;text-align:center}
+h2{font-size:16px;margin:20px 0 8px;color:var(--muted);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--line);color:var(--text);cursor:pointer}
+button.p{background:var(--accent);color:#fff;font-weight:600}
+button.d{color:var(--danger)}
+input{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text)}
+.stepper{display:flex;align-items:center;gap:16px;justify-content:center}
+.stepper button{width:48px;height:48px;font-size:24px;padding:0}
+.stepper span{font-size:36px;font-weight:700;min-width:48px;text-align:center}
+.names{display:grid;gap:8px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center}
+.sticky{position:sticky;top:calc(var(--menu-height) + var(--top-inset));z-index:5;background:var(--page-background);padding:8px 0}
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tot{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.tot.lead{border-color:var(--lead);box-shadow:0 0 0 1px var(--lead)}
+.tot .n{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tot .s{font-size:30px;font-weight:700;line-height:1.1}
+.entry{display:grid;gap:8px}
+.entry label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entry input{width:110px;text-align:right}
+.entry .neg{padding:10px 12px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.hide{display:none}
+@media (max-width: 600px) {
+  .scoreboard{padding-top:40px;padding-inline:16px}
+}
+</style>
+</head>
+<body>
+<nav class="site-nav">
+  <a href="index.html#hjem">Sukkergris</a>
+  <a href="index.html#om">Om</a>
+  <a href="index.html#kontakt">Kontakt</a>
+  <a href="skyjopoint.html" aria-current="page">Skyjopoint</a>
+</nav>
+<main>
+<div class="scoreboard">
+<h1>Skyjopoint</h1>
+
+<section id="setup">
+  <div class="card">
+    <h2 style="margin-top:0">Antal spillere</h2>
+    <div class="stepper">
+      <button id="minus" aria-label="Færre">−</button><span id="count">2</span><button id="plus" aria-label="Flere">+</button>
+    </div>
+    <h2>Navne</h2>
+    <div class="names" id="names"></div>
+    <button class="p" id="start" style="width:100%">Start spil</button>
+  </div>
+</section>
+
+<section id="game" class="hide">
+  <div class="sticky"><div class="totals" id="totals"></div></div>
+  <h2 id="roundTitle">Runde 1</h2>
+  <div class="card">
+    <div class="entry" id="entry"></div>
+    <div class="actions"><button class="p" id="save">Gem runde</button></div>
+  </div>
+  <h2>Runder</h2>
+  <div class="card tw"><table id="hist"></table></div>
+  <div class="actions">
+    <button id="undo">Fortryd sidste runde</button>
+    <button class="d" id="reset">Nyt spil</button>
+  </div>
+</section>
+</div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let count=2, names=[], rounds=[], playing=false;
+const KEY="pointtaeller-v1";
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify({count,names,rounds,playing}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d){count=d.count;names=d.names;rounds=d.rounds;playing=d.playing}}catch(e){}}
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nm=i=>(names[i]&&names[i].trim())||("Spiller "+(i+1));
+
+function renderSetup(){
+  $("count").textContent=count;
+  const cur=[...document.querySelectorAll("#names input")].map(x=>x.value);
+  $("names").innerHTML=Array.from({length:count},(_,i)=>
+    `<input placeholder="Spiller ${i+1}" maxlength="20" value="${esc(cur[i]??names[i]??"")}">`).join("");
+}
+function totals(){return Array.from({length:count},(_,i)=>rounds.reduce((a,r)=>a+(r[i]||0),0))}
+
+function renderGame(){
+  const t=totals(), max=Math.max(...t);
+  $("totals").innerHTML=t.map((s,i)=>`<div class="tot${rounds.length&&s===max?" lead":""}"><div class="n">${esc(nm(i))}</div><div class="s">${s}</div></div>`).join("");
+  $("roundTitle").textContent="Runde "+(rounds.length+1);
+  $("entry").innerHTML=Array.from({length:count},(_,i)=>
+    `<div class="row"><label>${esc(nm(i))}</label><button class="neg" data-i="${i}" aria-label="Skift fortegn">±</button><input type="number" inputmode="numeric" step="1" placeholder="0" data-i="${i}"></div>`).join("");
+  $("hist").innerHTML=rounds.length?
+    `<tr><th>#</th>${Array.from({length:count},(_,i)=>`<th>${esc(nm(i))}</th>`).join("")}</tr>`+
+    rounds.map((r,k)=>`<tr><td>${k+1}</td>${r.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")
+    :`<tr><td style="color:var(--muted)">Ingen runder endnu</td></tr>`;
+}
+function show(){
+  $("setup").classList.toggle("hide",playing);
+  $("game").classList.toggle("hide",!playing);
+  playing?renderGame():renderSetup();
+}
+
+$("minus").onclick=()=>{if(count>2){count--;renderSetup()}};
+$("plus").onclick=()=>{if(count<8){count++;renderSetup()}};
+$("start").onclick=()=>{
+  names=[...document.querySelectorAll("#names input")].map(x=>x.value.trim());
+  rounds=[];playing=true;save();show();
+};
+$("save").onclick=()=>{
+  const r=[...document.querySelectorAll("#entry input")].map(x=>parseInt(x.value,10)||0);
+  rounds.push(r);save();renderGame();
+};
+$("entry").addEventListener("click",e=>{
+  const b=e.target.closest(".neg");if(!b)return;
+  const inp=document.querySelector(`#entry input[data-i="${b.dataset.i}"]`);
+  const v=parseInt(inp.value,10);if(!isNaN(v))inp.value=-v;
+});
+$("undo").onclick=()=>{rounds.pop();save();renderGame()};
+$("reset").onclick=()=>{
+  if(confirm("Start et nyt spil? Alle point nulstilles.")){rounds=[];playing=false;save();show()}
+};
+
+load();show();
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+:root {
+  --page-background: #ffc1d9;
+  --page-green: #3cb371;
+  --menu-background: rgba(255, 255, 255, 0.6);
+  --menu-width: 180px;
+  --menu-height: 0px;
+  --top-inset: env(safe-area-inset-top, 0px);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background-color: var(--page-background);
+  color: var(--page-green);
+  font-family: Arial, sans-serif;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--page-background);
+  background-image: url("../images/gris.png");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-blend-mode: multiply;
+}
+
+.site-nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--menu-width);
+  box-sizing: border-box;
+  padding: calc(30px + var(--top-inset)) 20px 30px;
+  background-color: var(--menu-background);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: auto;
+  z-index: 10;
+}
+
+.site-nav a {
+  color: var(--page-green);
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.site-nav a:hover,
+.site-nav a[aria-current="page"] {
+  text-decoration: underline;
+}
+
+main {
+  margin-left: var(--menu-width);
+}
+
+@media (max-width: 600px) {
+  :root {
+    --menu-height: 3.125rem;
+  }
+
+  html {
+    scroll-padding-top: calc(var(--menu-height) + var(--top-inset));
+  }
+
+  .site-nav {
+    inset: 0 0 auto;
+    width: 100%;
+    height: calc(var(--menu-height) + var(--top-inset));
+    flex-direction: row;
+    justify-content: center;
+    justify-content: safe center;
+    align-items: center;
+    gap: clamp(8px, 3vw, 20px);
+    padding: var(--top-inset) 12px 0;
+  }
+
+  .site-nav a {
+    flex-shrink: 0;
+    font-size: clamp(0.9375rem, 3.75vw, 1.125rem);
+  }
+
+  main {
+    margin-left: 0;
+    padding-top: calc(var(--menu-height) + var(--top-inset));
+  }
+}
